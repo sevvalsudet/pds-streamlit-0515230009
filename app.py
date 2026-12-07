@@ -3,6 +3,14 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
+from sklearn.model_selection import train_test_split
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score
+
 # Page title in the browser tab
 st.set_page_config(page_title="Social Media Addiction App", layout="wide")
 
@@ -13,7 +21,66 @@ def load_data():
     return pd.read_csv("data/social_media.csv")
 
 
+# Train a leakage-free Random Forest Pipeline (cached so it trains only once)
+@st.cache_resource
+def train_model(data):
+    X = data.drop(columns=["User_ID", "Mental_Wellbeing_Score", "Addiction_Level"])
+    y = data["Addiction_Level"]
+
+    num_cols = X.select_dtypes(include="number").columns.tolist()
+    cat_cols = X.select_dtypes(exclude="number").columns.tolist()
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42, stratify=y
+    )
+
+    # All preprocessing is fitted on X_train only inside the Pipeline
+    preprocessor = ColumnTransformer(
+        transformers=[
+            ("num", SimpleImputer(strategy="median"), num_cols),
+            (
+                "cat",
+                Pipeline([
+                    ("imputer", SimpleImputer(strategy="most_frequent")),
+                    ("encoder", OneHotEncoder(handle_unknown="ignore")),
+                ]),
+                cat_cols,
+            ),
+        ]
+    )
+
+    model = Pipeline([
+        ("preprocessor", preprocessor),
+        ("classifier", RandomForestClassifier(n_estimators=200, random_state=42)),
+    ])
+
+    model.fit(X_train, y_train)
+    y_pred = model.predict(X_test)
+    acc = accuracy_score(y_test, y_pred)
+
+    # Compute feature importances on the training set and group one-hot columns back
+    ohe = model.named_steps["preprocessor"].named_transformers_["cat"].named_steps["encoder"]
+    all_names = num_cols + list(ohe.get_feature_names_out(cat_cols))
+    raw_imp = pd.Series(model.named_steps["classifier"].feature_importances_, index=all_names)
+
+    grouped = {}
+    for col in num_cols:
+        grouped[col] = raw_imp[col]
+    for col in cat_cols:
+        grouped[col] = raw_imp[raw_imp.index.str.startswith(f"{col}_")].sum()
+
+    importance_df = (
+        pd.DataFrame({"Feature": grouped.keys(), "Importance": grouped.values()})
+        .sort_values("Importance", ascending=False)
+        .reset_index(drop=True)
+    )
+
+    return model, X_train, X_test, y_train, y_test, y_pred, acc, importance_df
+
+
 df = load_data()
+model, X_train, X_test, y_train, y_test, y_pred, accuracy, importance_df = train_model(df)
+error_rate = 1 - accuracy
 
 # Main title
 st.title("Social Media Addiction & Digital Wellbeing")
@@ -270,3 +337,48 @@ with tab3:
             "independently, they are not sensitive to different scales. (If we used kNN, scaling "
             "would be necessary because kNN relies on distances.)"
         )
+
+
+# =============================================================================
+# TAB 4: FEATURE IMPORTANCE & SELECTION
+# =============================================================================
+with tab4:
+    st.header("Feature Importance & Selection")
+
+    st.write(
+        "To see which variables matter most for predicting `Addiction_Level`, we use "
+        "**Random Forest Feature Importance** (`feature_importances_`, `random_state=42`) "
+        "calculated strictly on the **training set** to avoid data leakage. "
+        "This method fits our dataset well because it works with both numeric and one-hot "
+        "encoded categorical variables together."
+    )
+
+    top15 = importance_df.head(15)
+
+    fi_chart, fi_table = st.columns([1.3, 1])
+    with fi_chart:
+        fig, ax = plt.subplots(figsize=(5.5, 4.2))
+        sns.barplot(data=top15, x="Importance", y="Feature", color="steelblue", ax=ax)
+        ax.set_title("Top 15 Most Important Features (Training Set)")
+        ax.set_xlabel("Importance Score")
+        ax.set_ylabel("")
+        st.pyplot(fig)
+        plt.close(fig)
+    with fi_table:
+        st.markdown("**All 27 Features (Sorted)**")
+        st.dataframe(
+            importance_df.assign(Importance=importance_df["Importance"].round(4)),
+            height=340,
+        )
+
+    st.subheader("Interpretation")
+    top5_text = ", ".join(f"`{f}`" for f in importance_df["Feature"].head(5))
+    bottom3_text = ", ".join(f"`{f}`" for f in importance_df["Feature"].tail(3))
+    st.write(
+        f"The most important predictors are {top5_text}. This makes sense for our problem and "
+        "matches what we saw in the Tab 2 box plots: addiction level depends mainly on compulsive "
+        "usage habits and psychological feelings (such as FOMO, mindless scrolling, and daily hours) "
+        f"rather than basic personal traits. The least important variables are {bottom3_text}. "
+        "Because importance is spread fairly evenly across many features without one dominant column, "
+        "we keep all 27 predictors in our final model."
+    )
