@@ -165,3 +165,108 @@ with tab2:
             "Because the colours are mixed together, we cannot separate the classes with a single straight line, "
             "so a model like Random Forest is a good choice."
         )
+
+
+# =============================================================================
+# TAB 3: DATA PRE-PROCESSING
+# =============================================================================
+with tab3:
+    st.header("Data Pre-processing")
+
+    st.info(
+        "**Data Leakage Note:** Here in Tab 3, we show these steps on the full dataset to explain "
+        "how the data changes. In Tab 5, all data-dependent steps (imputation and encoding) are "
+        "fitted only on the **training set** inside a scikit-learn `Pipeline`."
+    )
+
+    # Separate predictors (exclude ID, co-target score, and target)
+    X_raw = df.drop(columns=["User_ID", "Mental_Wellbeing_Score", "Addiction_Level"])
+    cat_cols = X_raw.select_dtypes(exclude="number").columns.tolist()
+
+    # --- Step 1: Missing Value Imputation ---
+    st.subheader("1. Missing Value Detection & Imputation")
+    st.write(
+        "The dataset has missing values in 21 predictor columns, and scikit-learn models cannot train "
+        "with empty cells. We fill numeric columns with the **median** (less affected by extreme values) "
+        "and categorical columns with the **most frequent value (mode)**."
+    )
+
+    missing_before = X_raw.isna().sum()
+    missing_before = missing_before[missing_before > 0].sort_values(ascending=False)
+
+    # Create a cleaned copy to demonstrate before vs after
+    X_clean = X_raw.copy()
+    for col in numeric_cols:
+        X_clean[col] = X_clean[col].fillna(X_clean[col].median())
+    for col in cat_cols:
+        X_clean[col] = X_clean[col].fillna(X_clean[col].mode()[0])
+
+    missing_after = X_clean[missing_before.index].isna().sum()
+
+    b1, a1 = st.columns(2)
+    with b1:
+        st.markdown("**Before Imputation**")
+        st.dataframe(missing_before.rename("Missing Count"), height=240)
+    with a1:
+        st.markdown("**After Imputation**")
+        st.dataframe(missing_after.rename("Missing Count"), height=240)
+
+    st.divider()
+
+    # --- Step 2: Encoding Categorical Variables ---
+    st.subheader("2. Encoding Categorical Variables (One-Hot Encoding)")
+    st.write(
+        "Eight predictor columns contain text categories such as `Gender`, `Occupation`, and `Primary_Platform`. "
+        "Machine learning models require numeric inputs, so we use **One-Hot Encoding** to turn each category "
+        "into a 0/1 column without creating a false numeric order."
+    )
+
+    X_encoded_demo = pd.get_dummies(X_clean[cat_cols], dtype=int)
+
+    b2, a2 = st.columns(2)
+    with b2:
+        st.markdown(f"**Before Encoding ({len(cat_cols)} text columns)**")
+        st.dataframe(X_clean[cat_cols].head(5))
+    with a2:
+        st.markdown(f"**After One-Hot Encoding ({X_encoded_demo.shape[1]} binary columns)**")
+        st.dataframe(X_encoded_demo.head(5))
+
+    st.divider()
+
+    # --- Step 3: Correlation Analysis & Heatmap ---
+    st.subheader("3. Correlation Analysis (Numeric Variables)")
+    corr = X_clean[numeric_cols].corr()
+
+    hm_col, hm_text = st.columns([1.4, 1])
+    with hm_col:
+        fig, ax = plt.subplots(figsize=(7, 5))
+        sns.heatmap(corr, cmap="coolwarm", center=0, vmin=-1, vmax=1, ax=ax)
+        ax.set_title("Correlation Heatmap of Numeric Predictors")
+        st.pyplot(fig)
+        plt.close(fig)
+    with hm_text:
+        st.write(
+            "This heatmap shows how strongly each pair of numeric variables is correlated. "
+            "All off-diagonal values are close to zero, which means there are no strongly "
+            "correlated or redundant pairs. Because of this, we keep all numeric predictors "
+            "and do not need PCA."
+        )
+
+    st.divider()
+
+    # --- Step 4: Scale Check ---
+    st.subheader("4. Scale Check (Normalization Decision)")
+    scale_df = X_raw[numeric_cols].agg(["min", "max", "mean", "std"]).T.round(2)
+
+    sc_table, sc_text = st.columns([1.2, 1])
+    with sc_table:
+        st.dataframe(scale_df, height=280)
+    with sc_text:
+        st.write(
+            "**Decision: Normalization is not needed for our model.**\n\n"
+            "The numeric columns have different value ranges (for example, `Notifications_Per_Day` "
+            "is between 5 and 165, while score columns are between 0 and 10). However, in Tab 5 we "
+            "use a **Random Forest** classifier. Because tree-based models split each feature "
+            "independently, they are not sensitive to different scales. (If we used kNN, scaling "
+            "would be necessary because kNN relies on distances.)"
+        )
