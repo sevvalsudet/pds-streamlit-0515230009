@@ -1,9 +1,9 @@
 # Social Media Addiction & Digital Wellbeing Classifier
 
 **Course:** Programming for Data Science — Term Project  
-**Student Name:** [Adın Soyadın]  
+**Student Name:** Şevval Sude Top  
 **Student Number:** 0515230009  
-**Live Streamlit App:** [Streamlit Community Cloud linkini yayınladıktan sonra buraya yapıştır]  
+**Live Streamlit App:** https://pds-app-0515230009git-shbfwka2rpjyqgx4benpwr.streamlit.app/  
 
 ---
 
@@ -34,6 +34,8 @@ This interactive Streamlit web application walks through a complete, leakage-fre
 
 ```text
 pds-streamlit-0515230009/
+├── .streamlit/
+│   └── config.toml
 ├── app.py
 ├── requirements.txt
 ├── README.md
@@ -47,7 +49,7 @@ pds-streamlit-0515230009/
 
 1. Clone this repository and enter the project directory:
    ```bash
-   git clone https://github.com/<your-username>/pds-streamlit-0515230009.git
+   git clone https://github.com/sevvalsudet/pds-streamlit-0515230009.git
    cd pds-streamlit-0515230009
    ```
 2. Install the required packages:
@@ -72,6 +74,6 @@ pds-streamlit-0515230009/
 
 ## AI Use Statement
 
-- **Tool Used:** Google Gemini / Antigravity AI Assistant.
-- **How It Was Used:** Used as a learning and development assistant to verify dataset suitability, structure the 6-tab Streamlit layout, write a leakage-free scikit-learn `Pipeline`, troubleshoot Streamlit deprecation warnings, and draft the `README.md` structure.
-- **Verification:** All generated code and analytical outputs were tested locally with `streamlit run app.py`, checked for runtime errors and data leakage, and reviewed to ensure full understanding of each pre-processing, visualization, and modeling step.
+- **Tool Used:** Google Gemini / Antigravity.
+- **How It Was Used:** Used as a learning helper while building the project step by step, mainly to understand Streamlit components (`st.tabs`, `st.form`, `st.columns`), clarify machine learning concepts (such as data leakage, `Pipeline`, one-hot encoding, and imputation), and fix small layout and warning issues.
+- **How I Checked the Output:** I built and tested the app one tab at a time on my computer (`streamlit run app.py`) and on Streamlit Community Cloud, reviewed every chart, table, and prediction result myself, and adjusted the explanations, chart sizes, and theme so that I fully understand every part of the app.
