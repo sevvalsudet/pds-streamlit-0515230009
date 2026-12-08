@@ -432,8 +432,8 @@ with tab5:
 
         st.info(
             "In a 4-class problem, random guessing gives **25.0%** accuracy and always choosing "
-            "the largest class (`Moderate`) gives **30.0%**. Our leakage-free Random Forest reaches "
-            "**50.0%** accuracy on unseen test users. As the confusion matrix shows, most mistakes "
+            f"the largest class (`Moderate`) gives **30.0%**. Our leakage-free Random Forest reaches "
+            f"**{accuracy * 100:.2f}%** accuracy on unseen test users. As the confusion matrix shows, most mistakes "
             "happen between neighboring levels (such as `Moderate` and `High`), which is normal "
             "for self-reported survey data."
         )
