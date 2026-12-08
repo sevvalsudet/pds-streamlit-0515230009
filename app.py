@@ -9,7 +9,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score
+from sklearn.metrics import accuracy_score, confusion_matrix, ConfusionMatrixDisplay
 
 # Page title in the browser tab
 st.set_page_config(page_title="Social Media Addiction App", layout="wide")
@@ -81,6 +81,14 @@ def train_model(data):
 df = load_data()
 model, X_train, X_test, y_train, y_test, y_pred, accuracy, importance_df = train_model(df)
 error_rate = 1 - accuracy
+
+# Sidebar: keep model performance always visible beside Tab 5 and Tab 6
+with st.sidebar:
+    st.header("Model Performance")
+    st.write("**Model:** Random Forest")
+    st.metric("Test Accuracy", f"{accuracy * 100:.2f}%")
+    st.metric("Test Error Rate", f"{error_rate * 100:.2f}%")
+    st.caption("Evaluated on 300 unseen test users (20% split).")
 
 # Main title
 st.title("Social Media Addiction & Digital Wellbeing")
@@ -382,3 +390,50 @@ with tab4:
         "Because importance is spread fairly evenly across many features without one dominant column, "
         "we keep all 27 predictors in our final model."
     )
+
+
+# =============================================================================
+# TAB 5: CLASSIFICATION MODEL
+# =============================================================================
+with tab5:
+    st.header("Classification Model")
+
+    col_left, col_right = st.columns([1.4, 1])
+
+    with col_left:
+        st.subheader("Model Setup & Choice")
+        st.markdown("""
+        - **Train / Test Split:** We split the dataset into **80% training (1,200 rows)** and
+          **20% test (300 rows)** using `random_state=42` and `stratify=y` so all four classes
+          keep the same proportions.
+        - **Leakage-Free Pipeline:** Median imputation, mode imputation, and one-hot encoding
+          are placed inside a scikit-learn `Pipeline` and fitted **only on the training set**.
+          The test set is transformed with those training statistics.
+        - **Normalization:** As decided in Tab 3 (Scale Check), normalization is not needed
+          because Random Forest is tree-based and does not depend on feature scales.
+        - **Why Random Forest?** Our dataset has 27 mixed numeric and categorical features.
+          Distance-based kNN struggles when there are many columns after one-hot encoding,
+          whereas **Random Forest** handles mixed features and non-linear relationships much better.
+        """)
+
+        st.subheader("Confusion Matrix (Test Set)")
+        cm = confusion_matrix(y_test, y_pred, labels=order)
+        fig, ax = plt.subplots(figsize=(4.8, 3.6))
+        disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=order)
+        disp.plot(cmap="Blues", ax=ax, colorbar=False)
+        ax.set_title("Random Forest — Test Set Predictions")
+        st.pyplot(fig)
+        plt.close(fig)
+
+    with col_right:
+        st.subheader("Test Set Results")
+        st.metric("Accuracy", f"{accuracy * 100:.2f}%")
+        st.metric("Error Rate (1 - Accuracy)", f"{error_rate * 100:.2f}%")
+
+        st.info(
+            "In a 4-class problem, random guessing gives **25.0%** accuracy and always choosing "
+            "the largest class (`Moderate`) gives **30.0%**. Our leakage-free Random Forest reaches "
+            "**50.0%** accuracy on unseen test users. As the confusion matrix shows, most mistakes "
+            "happen between neighboring levels (such as `Moderate` and `High`), which is normal "
+            "for self-reported survey data."
+        )
