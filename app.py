@@ -437,3 +437,148 @@ with tab5:
             "happen between neighboring levels (such as `Moderate` and `High`), which is normal "
             "for self-reported survey data."
         )
+
+
+# =============================================================================
+# TAB 6: MAKE A PREDICTION
+# =============================================================================
+with tab6:
+    st.header("Make a Prediction")
+    st.write(
+        "Enter a user's details, social media habits, and scores below, then click "
+        "**Predict Addiction Level**. The input goes through the exact same fitted "
+        "`Pipeline` (imputation, encoding, and Random Forest) used in Tab 5."
+    )
+
+    form_col, res_col = st.columns([2, 1])
+
+    with form_col:
+        with st.form("prediction_form"):
+            st.subheader("Profile & Usage Habits")
+            r1a, r1b, r1c = st.columns(3)
+            age = r1a.number_input("Age", min_value=13, max_value=80, value=24)
+            gender = r1b.selectbox("Gender", ["Female", "Male", "Non-binary"])
+            occupation = r1c.selectbox(
+                "Occupation", ["Student", "Working Professional", "Freelancer", "Unemployed"]
+            )
+
+            r2a, r2b, r2c = st.columns(3)
+            relationship = r2a.selectbox(
+                "Relationship Status", ["Single", "In a Relationship", "Married"]
+            )
+            platform = r2b.selectbox(
+                "Primary Platform",
+                ["Instagram", "TikTok", "YouTube", "Facebook", "Twitter/X", "Snapchat"],
+            )
+            first_check = r2c.selectbox(
+                "First Check in Morning", ["Within 5 min", "5-30 min", "After 30 min"]
+            )
+
+            r3a, r3b, r3c = st.columns(3)
+            daily_hours = r3a.slider("Daily Usage Hours", 0.5, 14.0, 4.5, 0.1)
+            platforms_count = r3b.slider("Platforms Used Count", 1, 10, 3)
+            posts_week = r3c.slider("Posts Per Week", 0, 15, 4)
+
+            r4a, r4b, r4c = st.columns(3)
+            notifications = r4a.slider("Notifications Per Day", 5, 170, 60)
+            late_night = r4b.selectbox("Late Night Usage", ["Yes", "No"])
+            tried_cut = r4c.selectbox("Tried To Cut Back", ["Yes", "No"])
+
+            failed_cut = st.selectbox("Failed To Cut Back", ["No", "Yes"])
+
+            st.subheader("Psychological Scores (0 to 10)")
+            p1, p2, p3 = st.columns(3)
+            fomo = p1.slider("FOMO Score", 0.0, 10.0, 5.5, 0.1)
+            social_comp = p2.slider("Social Comparison Score", 0.0, 10.0, 5.5, 0.1)
+            validation = p3.slider("Validation Seeking Score", 0.0, 10.0, 5.0, 0.1)
+
+            p4, p5, p6 = st.columns(3)
+            scroll_nopurp = p4.slider("Scroll Without Purpose", 0.0, 10.0, 5.5, 0.1)
+            anxiety = p5.slider("Anxiety Score", 0.0, 10.0, 5.0, 0.1)
+            depression = p6.slider("Depression Score", 0.0, 10.0, 4.5, 0.1)
+
+            p7, p8, p9 = st.columns(3)
+            loneliness = p7.slider("Loneliness Score", 0.0, 10.0, 4.5, 0.1)
+            self_esteem = p8.slider("Self Esteem Score", 0.0, 10.0, 5.5, 0.1)
+            prod_loss = p9.slider("Productivity Loss Score", 0.0, 10.0, 5.0, 0.1)
+
+            st.subheader("Sleep & Lifestyle")
+            l1, l2, l3 = st.columns(3)
+            sleep_qual = l1.slider("Sleep Quality Score (0-10)", 0.0, 10.0, 5.5, 0.1)
+            sleep_hrs = l2.slider("Sleep Hours", 3.0, 10.0, 6.5, 0.1)
+            offline_rel = l3.slider("Offline Relationship Quality (0-10)", 0.0, 10.0, 5.5, 0.1)
+
+            l4, l5 = st.columns(2)
+            phys_act = l4.slider("Physical Activity (hrs/week)", 0.0, 10.0, 3.0, 0.1)
+            screen_free = l5.slider("Screen-Free Time (hrs/day)", 0.0, 10.0, 3.0, 0.1)
+
+            submitted = st.form_submit_button("Predict Addiction Level", type="primary")
+
+    with res_col:
+        st.subheader("Prediction Result")
+        m1, m2 = st.columns(2)
+        m1.metric("Model Accuracy", f"{accuracy * 100:.2f}%")
+        m2.metric("Error Rate", f"{error_rate * 100:.2f}%")
+        st.divider()
+
+        if submitted:
+            user_row = pd.DataFrame([{
+                "Age": age,
+                "Gender": gender,
+                "Occupation": occupation,
+                "Relationship_Status": relationship,
+                "Primary_Platform": platform,
+                "Daily_Usage_Hours": daily_hours,
+                "Platforms_Used_Count": platforms_count,
+                "Posts_Per_Week": posts_week,
+                "Late_Night_Usage": late_night,
+                "First_Check_Morning": first_check,
+                "Notifications_Per_Day": notifications,
+                "FOMO_Score": fomo,
+                "Social_Comparison_Score": social_comp,
+                "Validation_Seeking_Score": validation,
+                "Scroll_Without_Purpose": scroll_nopurp,
+                "Tried_To_Cut_Back": tried_cut,
+                "Failed_To_Cut_Back": failed_cut,
+                "Anxiety_Score": anxiety,
+                "Depression_Score": depression,
+                "Loneliness_Score": loneliness,
+                "Self_Esteem_Score": self_esteem,
+                "Sleep_Quality_Score": sleep_qual,
+                "Sleep_Hours": sleep_hrs,
+                "Productivity_Loss_Score": prod_loss,
+                "Offline_Relationship_Quality": offline_rel,
+                "Physical_Activity_Hrs_Week": phys_act,
+                "Screen_Free_Time_Hrs": screen_free,
+            }])
+
+            # Predict using the same leakage-free Pipeline
+            pred_class = model.predict(user_row)[0]
+            probs = pd.Series(model.predict_proba(user_row)[0], index=model.classes_).reindex(order)
+
+            if pred_class == "Low":
+                st.success(f"Predicted Level: **{pred_class}**")
+            elif pred_class == "Moderate":
+                st.info(f"Predicted Level: **{pred_class}**")
+            elif pred_class == "High":
+                st.warning(f"Predicted Level: **{pred_class}**")
+            else:
+                st.error(f"Predicted Level: **{pred_class}**")
+
+            st.markdown("**Class Probabilities**")
+            prob_df = pd.DataFrame({
+                "Addiction Level": probs.index,
+                "Probability (%)": (probs.values * 100).round(1),
+            })
+            st.dataframe(prob_df, hide_index=True)
+
+            fig, ax = plt.subplots(figsize=(4.5, 2.8))
+            sns.barplot(x=probs.index, y=probs.values * 100, color="steelblue", ax=ax)
+            ax.set_ylim(0, 100)
+            ax.set_ylabel("Probability (%)")
+            ax.set_xlabel("Addiction Level")
+            ax.set_title("Class Probabilities")
+            st.pyplot(fig)
+            plt.close(fig)
+        else:
+            st.info("Fill in the form on the left and click **Predict Addiction Level**.")
